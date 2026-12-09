@@ -11,3 +11,7 @@ python-dotenv
 
 #api call
 requests>=2.32,<3.0
+
+#image forensics
+numpy>=2.0
+opencv-python-headless>=4.10

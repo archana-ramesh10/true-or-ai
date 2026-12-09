@@ -57,6 +57,10 @@ class Analysis(db.Model):
         nullable=True
     )
 
+    forensic_json = db.Column(
+        db.JSON, 
+        nullable=True)
+
     provenance_checked = db.Column(
         db.Boolean,
         nullable=False,

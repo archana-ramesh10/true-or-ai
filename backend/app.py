@@ -16,6 +16,7 @@ from sqlalchemy import text
 from config import Config
 from extensions import db
 from models.analysis import Analysis
+from services.forensics import analyze_forensics
 
 
 # ---------------------------------
@@ -87,7 +88,6 @@ def health():
 def extract_metadata(image):
 
     metadata = []
-
     exif_data = image.getexif()
 
     for tag_id, value in exif_data.items():
@@ -143,7 +143,6 @@ def check_openai_provenance(image_path, filename, image_format):
         response.raise_for_status()
 
         data = response.json()
-
         results = data.get("results", [])
 
         c2pa_result = None
@@ -193,7 +192,7 @@ def check_openai_provenance(image_path, filename, image_format):
 
 
 # ---------------------------------
-# Format C2PA results
+# C2PA result formatting
 # ---------------------------------
 
 def format_c2pa(record):
@@ -257,7 +256,7 @@ def format_c2pa(record):
 
 
 # ---------------------------------
-# Format SynthID results
+# SynthID result formatting
 # ---------------------------------
 
 def format_synthid(record):
@@ -325,7 +324,6 @@ def format_synthid(record):
 def analyze_image():
 
     if "image" not in request.files:
-
         return jsonify({
             "error": "No image file was provided."
         }), 400
@@ -333,7 +331,6 @@ def analyze_image():
     file = request.files["image"]
 
     if not file.filename:
-
         return jsonify({
             "error": "Please select an image."
         }), 400
@@ -341,7 +338,6 @@ def analyze_image():
     filename = secure_filename(file.filename)
 
     if not filename:
-
         return jsonify({
             "error": "Invalid filename."
         }), 400
@@ -351,11 +347,9 @@ def analyze_image():
     try:
 
         image = Image.open(file.stream)
-
         image_format = image.format
 
         if image_format not in ALLOWED_FORMATS:
-
             return jsonify({
                 "error": "Only PNG, JPG, JPEG and WebP images are supported."
             }), 400
@@ -363,11 +357,9 @@ def analyze_image():
         image.verify()
 
         file.stream.seek(0)
-
         image = Image.open(file.stream)
 
         width, height = image.size
-
         metadata = extract_metadata(image)
 
         analysis_id = str(uuid.uuid4())
@@ -388,15 +380,32 @@ def analyze_image():
 
         file_size = os.path.getsize(save_path)
 
-        # Check OpenAI provenance signals
+        # OpenAI provenance verification
         provenance = check_openai_provenance(
             save_path,
             filename,
             image_format
         )
 
-        # Provenance signals alone are not a universal AI detector.
-        # Keep the overall classification inconclusive.
+        # Image forensic analysis
+        try:
+            forensic_result = analyze_forensics(save_path)
+
+        except Exception:
+
+            app.logger.exception(
+                "Forensic analysis failed for image %s",
+                filename
+            )
+
+            forensic_result = {
+                "status": "Inconclusive",
+                "summary": "Forensic analysis could not be completed.",
+                "details": []
+            }
+
+        # Do not classify an image as AI-generated based only
+        # on these exploratory forensic measurements.
 
         analysis_record = Analysis(
             id=analysis_id,
@@ -413,7 +422,8 @@ def analyze_image():
             c2pa_json=provenance["c2pa"],
             synthid_json=provenance["synthid"],
             provenance_checked=provenance["checked"],
-            provenance_error=provenance["error"]
+            provenance_error=provenance["error"],
+            forensic_json=forensic_result
         )
 
         db.session.add(analysis_record)
@@ -503,7 +513,6 @@ def get_uploaded_image(analysis_id):
     record = db.session.get(Analysis, analysis_id)
 
     if record is None:
-
         return jsonify({
             "error": "Image not found."
         }), 404
@@ -522,7 +531,6 @@ def format_analysis(record):
 
     metadata_details = record.metadata_json or []
 
-    # Build supporting evidence from actual API findings
     supporting_evidence = []
 
     c2pa = record.c2pa_json or {}
@@ -581,19 +589,21 @@ def format_analysis(record):
 
         "watermark": format_synthid(record),
 
-        "forensics": {
-            "status": "Inconclusive",
-            "summary": "Image forensic analysis has not been implemented yet.",
-            "details": []
-        },
+        "forensics": (
+            record.forensic_json or {
+                "status": "Inconclusive",
+                "summary": "Forensic analysis is not available for this record.",
+                "details": []
+            }
+        ),
 
         "supporting_evidence": supporting_evidence,
 
         "explanation": (
-            "This report includes image metadata and checks for "
-            "supported OpenAI provenance signals. These checks do "
-            "not detect every AI-generated image. Absence of a "
-            "detected signal does not prove human creation."
+            "This report includes image metadata, supported OpenAI "
+            "provenance checks and exploratory image forensic measurements. "
+            "These checks do not detect every AI-generated image. "
+            "Absence of a detected signal does not prove human creation."
         )
     }
 
@@ -641,7 +651,6 @@ def get_analysis(analysis_id):
         record = db.session.get(Analysis, analysis_id)
 
         if record is None:
-
             return jsonify({
                 "error": "Analysis record not found."
             }), 404
