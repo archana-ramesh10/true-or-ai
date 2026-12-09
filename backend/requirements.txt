@@ -4,3 +4,10 @@ flask-cors>=5.0,<6.0
 Pillow>=11.3
 python-dotenv>=1.1
 
+#db
+Flask-SQLAlchemy
+psycopg[binary]
+python-dotenv
+
+#api call
+requests>=2.32,<3.0

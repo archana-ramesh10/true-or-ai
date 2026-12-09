@@ -1,46 +1,75 @@
-// Provider information checked in December 2026. Provenance features change often,
-// so confirm against each provider's documentation before relying on this.
+
+// Provider information checked in December 2026.
+// Provenance features vary by product, model, output format and workflow.
+// A missing signal does not prove that an image is human-created.
+
 export const CHECKED_ON = 'December 2026'
 
 export const GENERATORS = [
   {
-    name: 'OpenAI / DALL·E',
+    name: 'OpenAI',
     short: 'OpenAI',
-    methods: ['C2PA Content Credentials', 'SynthID watermark (added 2026)'],
-    access: 'OpenAI offers a public web checker (openai.com/verify) and a Content Provenance API for its own signals. API use needs an OpenAI account.',
-    limits: 'Metadata can be stripped and watermarks can degrade. Older images may carry no watermark. No signal does not mean the image is not AI-made.',
+    methods: [
+      'C2PA Content Credentials',
+      'SynthID watermark on supported outputs',
+    ],
+    access:
+      'OpenAI provides a public verification tool and a Content Provenance API. These check supported OpenAI provenance signals, including C2PA metadata and SynthID watermarks, in supported images.',
+    limits:
+      'Verification is limited to supported OpenAI signals. A missing signal does not rule out AI generation. A detected signal indicates processing by OpenAI tools, but does not establish the complete creation history.',
     link: 'https://openai.com/research/verify/',
   },
   {
     name: 'Google Gemini',
     short: 'Gemini',
-    methods: ['SynthID watermark', 'C2PA Content Credentials on supported outputs'],
-    access: 'Users can ask the Gemini app whether an image was made with Google AI. This project does not assume any public API for SynthID image checks.',
-    limits: 'SynthID only covers supported Google and partner systems. App checks have usage limits and cannot be automated by this project.',
-    link: 'https://blog.google/innovation-and-ai/products/ai-image-verification-gemini-app/',
+    methods: [
+      'SynthID watermark',
+      'C2PA Content Credentials on supported content',
+    ],
+    access:
+      'Users can upload an image to the Gemini app and ask whether it was generated or edited using Google AI. Google also expanded access to its SynthID Detector globally in October 2026.',
+    limits:
+      'SynthID verification identifies supported Google and partner signals, not every AI-generated image. Image modifications and unsupported generation systems can limit verification.',
+    link: 'https://blog.google/innovation-and-ai/models-and-research/google-deepmind/synth-id-ai-content/',
   },
   {
     name: 'Midjourney',
     short: 'Midjourney',
-    methods: ['Descriptive metadata in some downloads'],
-    access: 'No public verification service or API, no C2PA manifest and no known invisible watermark at the time of checking.',
-    limits: 'Metadata is unsigned, easy to edit or remove, and is weak evidence only. Attribution is often not possible.',
-    link: 'https://docs.midjourney.com/',
+    methods: [
+      'Hidden image identification tag',
+      'Official Midjourney image verification',
+    ],
+    access:
+      'Midjourney provides a public verification service at midjourney.com/verify. Users can upload an image to check whether its embedded identification tag corresponds to a genuine Midjourney image.',
+    limits:
+      'Screenshots, edits and social media processing can remove the tag. A missing tag does not prove that Midjourney did not generate the image. The verification service also has daily usage limits.',
+    link: 'https://docs.midjourney.com/hc/en-us/articles/48207461163661-Content-Authenticity',
   },
   {
-    name: 'Stable Diffusion',
+    name: 'Stable Diffusion / Stability AI',
     short: 'Stable Diffusion',
-    methods: ['Invisible watermark in some official releases', 'Generation parameters saved in PNG text by some tools'],
-    access: 'No single verification service. The model is openly available and runs in many tools with different behaviour.',
-    limits: 'Local users can disable watermarking and remove parameters. Custom models and forks are very hard to identify.',
-    link: 'https://stability.ai/',
+    methods: [
+      'C2PA Content Credentials in supported hosted outputs',
+      'Watermarking support in some model implementations',
+      'Generation metadata in some output formats',
+    ],
+    access:
+      'Stability AI states that images generated through its APIs and first-party products can include C2PA Content Credentials. These can be inspected using public C2PA verification tools.',
+    limits:
+      'Open models can be run through different applications and configurations. Provenance features are not consistent across all Stable Diffusion models, forks or locally generated images.',
+    link: 'https://kb.stability.ai/knowledge-base/content-credentials-c2pa-faq',
   },
   {
     name: 'Adobe Firefly',
     short: 'Firefly',
-    methods: ['C2PA Content Credentials applied automatically'],
-    access: 'Content Credentials can be inspected with Adobe Content Authenticity tools or open-source C2PA libraries.',
-    limits: 'Screenshots or re-saving can remove the embedded credential. A credential describes the file’s history, not whether its content is truthful.',
-    link: 'https://contentauthenticity.adobe.com/',
+    methods: [
+      'C2PA Content Credentials',
+      'AI creation and editing provenance information',
+    ],
+    access:
+      'Adobe automatically applies Content Credentials to assets where 100% of the pixels are generated using Adobe Firefly. Credentials can be inspected using Adobe Content Authenticity tools and supported C2PA validators.',
+    limits:
+      'Credentials can be removed or lost during screenshots, conversions and editing workflows that do not preserve them. They describe provenance information, not whether the image content is truthful.',
+    link: 'https://helpx.adobe.com/ca/firefly/web/get-started/learn-the-basics/content-credentials-overview.html',
   },
 ]
