@@ -16,7 +16,9 @@ from sqlalchemy import text
 from config import Config
 from extensions import db
 from models.analysis import Analysis
+
 from services.forensics import analyze_forensics
+from services.classifier import classify_image
 
 
 # ---------------------------------
@@ -389,6 +391,7 @@ def analyze_image():
 
         # Image forensic analysis
         try:
+
             forensic_result = analyze_forensics(save_path)
 
         except Exception:
@@ -404,9 +407,14 @@ def analyze_image():
                 "details": []
             }
 
-        # Do not classify an image as AI-generated based only
-        # on these exploratory forensic measurements.
+        # Evidence-based classification
+        classification_result = classify_image(
+            provenance["c2pa"],
+            provenance["synthid"],
+            forensic_result
+        )
 
+        # Save analysis to PostgreSQL
         analysis_record = Analysis(
             id=analysis_id,
             filename=filename,
@@ -415,14 +423,18 @@ def analyze_image():
             file_size=file_size,
             width=width,
             height=height,
-            classification="INCONCLUSIVE",
-            generator=None,
-            confidence=None,
+
+            classification=classification_result["classification"],
+            generator=classification_result["generator"],
+            confidence=classification_result["confidence"],
+
             metadata_json=metadata,
+
             c2pa_json=provenance["c2pa"],
             synthid_json=provenance["synthid"],
             provenance_checked=provenance["checked"],
             provenance_error=provenance["error"],
+
             forensic_json=forensic_result
         )
 
@@ -531,10 +543,10 @@ def format_analysis(record):
 
     metadata_details = record.metadata_json or []
 
-    supporting_evidence = []
-
     c2pa = record.c2pa_json or {}
     synthid = record.synthid_json or {}
+
+    supporting_evidence = []
 
     if (
         c2pa.get("outcome") == "detected"
@@ -600,10 +612,10 @@ def format_analysis(record):
         "supporting_evidence": supporting_evidence,
 
         "explanation": (
-            "This report includes image metadata, supported OpenAI "
-            "provenance checks and exploratory image forensic measurements. "
-            "These checks do not detect every AI-generated image. "
-            "Absence of a detected signal does not prove human creation."
+            "This classification is based on supported provenance evidence. "
+            "Forensic measurements are exploratory and are not independently "
+            "used to determine image origin. Absence of a detected signal "
+            "does not prove human creation."
         )
     }
 
